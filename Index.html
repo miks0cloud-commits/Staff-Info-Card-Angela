@@ -366,4 +366,224 @@
                     <button class="copy" type="button" onclick="copyEl('pMail', 'Email copied')">Copy</button>
                   </li>
                   <li>
-                    <a id="pSms" href="sms:+639159569458?body=Hi%20Angela">+63 915 9
+                    <a id="pSms" href="sms:+639159569458?body=Hi%20Angela">+63 915 956 9458</a>
+                    <button class="copy" type="button" onclick="copyEl('pSms', 'Number copied')">Copy</button>
+                  </li>
+                  <li><span id="pLoc">Calamba City, Laguna, Philippines</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-group" id="panel-workflows">
+            <div class="box">
+              <h3>Key Operations &amp; Responsibilities</h3>
+              <div class="wf">
+                <strong>GChat Concerns (w/ Team CS)</strong>
+                <span>Coordinate with Team CS via Google Chat to triage, clarify, and resolve order, return, and fulfillment concerns with timely updates and handoffs.</span>
+              </div>
+              <div class="wf">
+                <strong>ATD Monitoring</strong>
+                <span>Track and monitor ATD statuses continuously, flagging delays, exceptions, or discrepancies so warehouse and CS teams can act before cut-offs.</span>
+              </div>
+              <div class="wf">
+                <strong>Incident Reports (IR)</strong>
+                <span>Draft, compile, and log Incident Reports documenting root causes, affected orders, timelines, and corrective actions for audit and escalation records.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="foot">
+            <span>Cloud Logic Limited</span>
+            <span id="motionReadout">Tilt: Hover / Drag</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    function openTab(name) {
+      var names = ["overview", "workflows"];
+      for (var i = 0; i < names.length; i++) {
+        var n = names[i];
+        var panel = document.getElementById("panel-" + n);
+        var btn = document.getElementById("tabBtn-" + n);
+        if (panel) panel.className = (n === name) ? "panel-group is-active" : "panel-group";
+        if (btn) btn.className = (n === name) ? "tab is-active" : "tab";
+      }
+    }
+
+    function showToast(msg) {
+      var t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(function () { t.style.display = "none"; }, 1800);
+    }
+
+    function copyEl(id, msg) {
+      var el = document.getElementById(id);
+      if (!el) return;
+
+      var text = el.textContent.trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(function () { showToast(msg); })
+          .catch(function () { fallbackCopy(text, msg); });
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+
+    function fallbackCopy(text, msg) {
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      try {
+        document.execCommand("copy");
+        showToast(msg);
+      } catch (error) {
+        showToast("Copy not supported by this browser");
+      }
+      document.body.removeChild(field);
+    }
+
+    function escapeVCard(value) {
+      return String(value || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/\n/g, "\\n")
+        .replace(/,/g, "\\,")
+        .replace(/;/g, "\\;");
+    }
+
+    function saveVcf() {
+      var name = document.getElementById("pName").textContent.trim();
+      var role = document.getElementById("pRole").textContent.trim();
+      var email = document.getElementById("pMail").textContent.trim();
+      var phoneLink = document.getElementById("pSms");
+      var phone = phoneLink ? phoneLink.textContent.trim() : "";
+      var location = document.getElementById("pLoc").textContent.trim();
+      var about = document.getElementById("pAbout").textContent.trim();
+
+      var vcf = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "FN:" + escapeVCard(name),
+        "TITLE:" + escapeVCard(role),
+        phone ? "TEL;TYPE=CELL:" + escapeVCard(phone) : "",
+        email ? "EMAIL;TYPE=INTERNET:" + escapeVCard(email) : "",
+        location ? "ADR;TYPE=WORK:;;" + escapeVCard(location) + ";;;;" : "",
+        about ? "NOTE:" + escapeVCard(about) : "",
+        "END:VCARD"
+      ].filter(Boolean).join("\r\n") + "\r\n";
+
+      var blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = (name || "contact").replace(/[\\/:*?"<>|]/g, "_") + ".vcf";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast("Contact file ready to save");
+    }
+
+    (function () {
+      var avatarImg = document.getElementById("avatarImg");
+      var avatarWrap = document.getElementById("avatarWrap");
+      if (avatarImg && avatarWrap) {
+        avatarImg.addEventListener("error", function () {
+          avatarImg.classList.add("is-hidden");
+          avatarWrap.classList.add("is-fallback");
+        });
+      }
+
+      var stage = document.getElementById("tiltStage");
+      var card = document.getElementById("card");
+      var resetBtn = document.getElementById("resetTiltBtn");
+      var readout = document.getElementById("motionReadout");
+
+      if (!stage || !card) return;
+
+      var MAX_TILT = 18;
+      var targetRx = 0, targetRy = 0, targetGx = 50, targetGy = 50, targetGlare = 0;
+      var curRx = 0, curRy = 0, curGx = 50, curGy = 50, curGlare = 0;
+      var active = false;
+
+      function setTarget(clientX, clientY) {
+        var r = card.getBoundingClientRect();
+        var nx = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width - 0.5) * 2));
+        var ny = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height - 0.5) * 2));
+        targetRy = nx * MAX_TILT;
+        targetRx = -ny * MAX_TILT;
+        targetGx = ((nx + 1) * 50).toFixed(1);
+        targetGy = ((ny + 1) * 50).toFixed(1);
+        targetGlare = 1;
+        if (readout) {
+          readout.textContent = "Tilt: " + Math.round(targetRy) + "°, " + Math.round(targetRx) + "°";
+        }
+      }
+
+      function resetTarget() {
+        targetRx = 0;
+        targetRy = 0;
+        targetGx = 50;
+        targetGy = 50;
+        targetGlare = 0;
+        if (readout) readout.textContent = "Tilt: Centered";
+      }
+
+      function animate() {
+        var k = 0.14;
+        curRx += (targetRx - curRx) * k;
+        curRy += (targetRy - curRy) * k;
+        curGx += (Number(targetGx) - curGx) * k;
+        curGy += (Number(targetGy) - curGy) * k;
+        curGlare += (targetGlare - curGlare) * k;
+
+        card.style.transform =
+          "perspective(1100px) rotateX(" + curRx.toFixed(2) + "deg) rotateY(" + curRy.toFixed(2) + "deg)";
+        card.style.setProperty("--gx", curGx.toFixed(1) + "%");
+        card.style.setProperty("--gy", curGy.toFixed(1) + "%");
+        card.style.setProperty("--glare", curGlare.toFixed(2));
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+
+      stage.addEventListener("mousemove", function (e) { setTarget(e.clientX, e.clientY); });
+      stage.addEventListener("mouseleave", resetTarget);
+
+      stage.addEventListener("touchstart", function (e) {
+        active = true;
+        if (e.touches[0]) setTarget(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      stage.addEventListener("touchmove", function (e) {
+        if (!active || !e.touches[0]) return;
+        setTarget(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      stage.addEventListener("touchend", function () {
+        active = false;
+        resetTarget();
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", function () {
+          active = false;
+          resetTarget();
+          showToast("Tilt recentered");
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
